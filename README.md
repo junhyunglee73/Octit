@@ -1,6 +1,6 @@
 # Octit: Simultaneous $2^n$-Path Evaluation of Single-State Tensor Inputs via Wavefront Propagation
 
-Octit is a deterministic, branch-free computational architecture derived from the discrete Causal Recording (CR) framework. By extending local $\beta$-field modulation into a cumulative wavefront update rule, Octit propagates single-state information payloads across eight non-interfering radial lattice trajectories ($0^\circ$–$315^\circ$ at $45^\circ$ intervals) to resolve all $2^3 = 8$ three-step operator combinations in a single pass:
+Octit is a deterministic, branch-free computational architecture derived from the discrete Causal Recording (CR) framework. By extending local $\beta$-field modulation into a cumulative wavefront update rule, Octit propagates single-state information payloads across eight non-interfering radial lattice trajectories ($0^\circ$ – $315^\circ$ at $45^\circ$ intervals) to resolve all $2^3 = 8$ three-step operator combinations in a single pass:
 
 $$A(r_k) = A(r_{k-1}) \cdot \beta(r_k), \quad A(r_0) = A$$
 
