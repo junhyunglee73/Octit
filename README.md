@@ -2,7 +2,7 @@
 
 https://doi.org/10.5281/zenodo.25248542
 
-Octit is a lightweight, branch-free tensor computation architecture (~220 lines of pure NumPy/Python) that evaluates all $2^n$ combinatorial transformations of a multi-dimensional state tensor simultaneously in a single deterministic wavefront pass.Instead of iterating through conditional branches (if/else), spawning recursive search trees, or relying on probabilistic collapse, Octit injects a single tensor payload $A$ into the origin of a discrete 3D lattice and propagates it across 8 non-interfering octants in a fixed number of steps.
+Octit is a lightweight, branch-free tensor computation architecture (~220 lines of pure NumPy/Python) that evaluates all $2^n$ combinatorial transformations of a multi-dimensional state tensor simultaneously in a single deterministic wavefront pass. Instead of iterating through conditional branches (if/else), spawning recursive search trees, or relying on probabilistic collapse, Octit injects a single tensor payload $A$ into the origin of a discrete 3D lattice and propagates it across 8 non-interfering octants in a fixed number of steps.
 
 $$A(r_k) = A(r_{k-1}) \cdot \beta(r_k), \quad A(r_0) = A$$
 
@@ -79,6 +79,7 @@ python 01_octit_vector_1d.py
 python 02_octit_matrix_2d.py
 python 03_octit_tensor_3d.py
 python 03_octit_tensor_3d_2700elements.py
+Cartesian Product-based State Space Generation.py
 ```
 
 ---
