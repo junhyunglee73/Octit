@@ -20,7 +20,23 @@ Every octant path executes the exact same vectorized tensor operation along an i
 * Exact Deterministic Equivalence (Zero Error):
 Validated against sequential ground-truth combinatorial evaluation across 21,600 states ($10 \times 15 \times 18$ 3D tensors $\times 8$ paths), Octit achieves 0.00 numerical discrepancy (down to floating-point machine precision).
 
+## How It Works in 30 Seconds
 
+Octit maps a $2^3 = 8$ combinatorial transformation space onto the 8 geometric octants of a discrete 3D grid:
+
+```text
+             (-,+,+)       (+,+,+)
+                \             /
+   (-,-,+) ------ [ Origin ] ------ (+,-,+)
+                  /   (A)   \
+   (-,-,-) ------/           \------ (+,-,-)
+                /             \
+             (-,+,-)       (+,+,-)
+```
+
+1. **Single Injection:** The input tensor $A$ is injected once at the origin $(0,0,0)$.
+2. **Directional Operator Mapping:** Each of the 8 octants applies a unique combination of transformation operators $(\pm x, \pm y, \pm z)$ governed by a discrete causal horizon $H(\phi)$ and structural boundary mask $\beta(r)$.
+3. **Simultaneous Readout:** After 3 propagation steps across the 8 octants (24 total grid updates, invariant to the number of elements in $A$), all 8 transformed states reside simultaneously at the terminal boundary coordinates—ready for immediate readout without interference.
 
 
 ## Repository Structure
