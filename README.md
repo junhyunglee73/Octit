@@ -13,11 +13,11 @@ $$A(r_k) = A(r_{k-1}) \cdot \beta(r_k), \quad A(r_0) = A$$
 ## Why Octit? (The Core Intuition)
 In conventional combinatorial evaluation, increasing the number of transformation paths or scaling the internal payload size forces the execution engine to manage deeper loops, branch predictions, and memory reallocations.
 Octit decouples combinatorial path traversal from payload size:
-* 1. Fixed Operation Count ($8 \text{ directions} \times 3 \text{ steps} = 24 \text{ updates}$):
+* Fixed Operation Count ($8 \text{ directions} \times 3 \text{ steps} = 24 \text{ updates}$):
 Whether your input tensor payload $A$ contains 1 scalar or hundreds of millions of elements, the high-level lattice propagation schedule remains strictly invariant at 24 deterministic updates.
-* 2. Zero Control Overhead:
+* Zero Control Overhead:
 Every octant path executes the exact same vectorized tensor operation along an isolated spatial trajectory. There are no conditional branches, no path collisions, and no dynamic scheduling bottlenecks.
-* 3. Exact Deterministic Equivalence (Zero Error):
+* Exact Deterministic Equivalence (Zero Error):
 Validated against sequential ground-truth combinatorial evaluation across 21,600 states ($10 \times 15 \times 18$ 3D tensors $\times 8$ paths), Octit achieves 0.00 numerical discrepancy (down to floating-point machine precision).
 
 
