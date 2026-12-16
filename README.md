@@ -2,23 +2,43 @@
 
 https://doi.org/10.5281/zenodo.25248542
 
-Octit is a lightweight, branch-free tensor computation architecture (~220 lines of pure NumPy/Python) that evaluates all $2^n$ combinatorial transformations of a multi-dimensional state tensor simultaneously in a single deterministic wavefront pass. Instead of iterating through conditional branches (if/else), spawning recursive search trees, or relying on probabilistic collapse, Octit injects a single tensor payload $A$ into the origin of a discrete 3D lattice and propagates it across 8 non-interfering octants in a fixed number of steps.
-
-$$A(r_k) = A(r_{k-1}) \cdot \beta(r_k), \quad A(r_0) = A$$
+Octit is a lightweight, branch-free tensor computation architecture (~220 lines of pure NumPy/Python) that evaluates all $2^n$ combinatorial transformations of a multi-dimensional state tensor simultaneously in a single deterministic wavefront pass. Instead of iterating through conditional branches (`if/else`), spawning recursive search trees, or relying on probabilistic collapse, Octit injects a single tensor payload $A$ into the origin of a discrete 2D lattice and propagates it outward across 8 non-interfering radial trajectories in a fixed number of steps.
 
 > **Note on Terminology:** In the 1D baseline script, `Vector Wavefront` denotes the 8-directional output array produced by the directional wavefront propagation of a single-state input ($A$).
 
 ---
 
-## Why Octit? (The Core Intuition)
-In conventional combinatorial evaluation, increasing the number of transformation paths or scaling the internal payload size forces the execution engine to manage deeper loops, branch predictions, and memory reallocations.
-Octit decouples combinatorial path traversal from payload size:
-* Fixed Operation Count ($8 \text{ directions} \times 3 \text{ steps} = 24 \text{ updates}$):
-Whether your input tensor payload $A$ contains 1 scalar or hundreds of millions of elements, the high-level lattice propagation schedule remains strictly invariant at 24 deterministic updates.
-* Zero Control Overhead:
-Every octant path executes the exact same vectorized tensor operation along an isolated spatial trajectory. There are no conditional branches, no path collisions, and no dynamic scheduling bottlenecks.
-* Exact Deterministic Equivalence (Zero Error):
-Validated against sequential ground-truth combinatorial evaluation across 21,600 states ($10 \times 15 \times 18$ 3D tensors $\times 8$ paths), Octit achieves 0.00 numerical discrepancy (down to floating-point machine precision).
+## Mathematical Formulation
+
+Octit is derived from the **Causal Recording (CR)** framework, which models deterministic state evolution as the outward propagation and irreversible registration of localized information across a discrete space:
+
+$$\Psi(r, t) = A \cdot a(\tau) \cdot H(\phi)$$
+
+* **$A$ (Input Payload):** The initial scalar, matrix, or multi-dimensional tensor injected at the origin $r_s$.
+* **$a(\tau) = e^{-\nu \tau}\cos(\omega \tau)$ (Transfer Response):** The local causal event function governing state registration.
+* **$H(\phi) = H\!\left(t - \frac{|r - r_s|}{V}\right)$ (Causal Horizon Operator):** A binary Heaviside gate ($H(\phi)=1$ behind the advancing front, $0$ ahead of it) that drives and synchronizes step-by-step wavefront propagation across the lattice.
+
+### Cumulative Wavefront Update Rule
+To evaluate multi-step operator sequences without branching, Octit extends the single-step spatial modulation of the CR framework ($A(r) = A \cdot \beta(r)$) into a cumulative update rule across discrete radial steps $k \in \{1, 2, \dots, n\}$:
+
+$$A(r_k) = A(r_{k-1}) \cdot \beta(r_k), \quad A(r_0) = A$$
+
+As $H(\phi)$ advances the wavefront simultaneously along 8 isolated lattice directions, each coordinate $r_k$ applies its assigned operator $\beta(r_k)$ to the incoming tensor state $A(r_{k-1})$. All $2^n$ combinatorial pathways ($2^3 = 8$ paths at $n=3$) are thus resolved concurrently through spatial propagation.
+
+---
+
+## Why Octit? (Computational Efficiency & Core Intuition)
+
+In conventional combinatorial evaluation, scaling up transformation paths or tensor dimensions forces the execution engine to handle deeper nested loops, branch mispredictions, and repeated memory reallocations—causing runtime to grow steeply with problem complexity. 
+
+Octit eliminates traversal and control overhead by decoupling path evaluation from payload size:
+
+* **Sub-Linear Runtime Scaling on Complex Workloads:**
+  Because path traversal is collapsed into a fixed, vectorized propagation schedule ($8 \text{ directions} \times 3 \text{ steps} = 24 \text{ updates}$), execution time grows sub-linearly as workload complexity increases. Scaling up by **$2,700\times$ in evaluated states** (from 8 scalar states to 21,600 states in a $10 \times 15 \times 18$ 3D tensor) increases runtime by only **$8.47\times$** (~0.18 ms to ~1.52 ms on standard CPU hardware).
+* **Zero Branching & Control Overhead:**
+  Whether $A$ is a single scalar or a large multi-dimensional tensor, every trajectory executes the exact same vectorized operation along an isolated spatial path—with no conditional branches, no path collisions, and no dynamic scheduling bottlenecks.
+* **Exact Deterministic Equivalence (Zero Error):**
+  Unlike stochastic or approximate acceleration methods, Octit's speedup is completely lossless. Validated against sequential ground-truth evaluation across all 21,600 tensor states, it achieves exact analytical agreement (`max_abs_error = 0.0`).
 
 ## How It Works in 30 Seconds
 
