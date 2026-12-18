@@ -67,6 +67,13 @@ Octit maps a $2^3 = 8$ combinatorial transformation space onto the 8 geometric o
 * `03_octit_tensor_3d_2700elements.py` — High-volume scaling benchmark using a $10 \times 15 \times 18$ 3D tensor payload (2,700 elements per path; 21,600 total evaluated states), reproducing **Figure 3(c)**.
 * `Cartesian Product-based State Space Generation...` — Reference implementation comparing conventional Cartesian product-based combinatorial state space generation.
 
+* `Causal_Recording.py`: Spatiotemporal propagation and local amplitude modulation in the Causal Recording (CR) model.
+
+| Figure | `margin` | `beta_field` | `input_force_magnitude` |
+| --- | --- | --- | --- |
+| Figure 1(a) | `0` | `np.zeros((HEIGHT, WIDTH)) + 0.0` | `5.0` |
+| Figure 1(b) | `80` | `np.zeros((HEIGHT, WIDTH)) + 5.0` | `1.0` |
+
 ---
 
 ## Benchmark Summary
