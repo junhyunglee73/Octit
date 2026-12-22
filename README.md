@@ -26,6 +26,27 @@ all assigned non-interfering pathways advance together by one lattice cell per s
 
 ---
 
+---
+
+## Visual Overview
+
+### 1. Baseline 8-Way Octit (Fig. 2)
+Scalar input (`A = 1`) propagates along eight non-interfering paths (`AAA`–`BBB`), resolving simultaneously at `t = 3` in `0.0812 ms` with zero error.
+
+![Baseline 8-way Octit verification](figures/fig2_octit_8way.png)
+
+### 2. Dense Multi-Octit Scaling, n = 8 (Fig. 3)
+32 tiled Octit units (256 simultaneous paths on a `66 × 66` lattice) completing synchronously at `t = 3` in `0.107 ms`.
+
+![Dense multi-Octit wavefront n=8](figures/fig3_multi_octit_n8.png)
+
+### 3. 3D 26-Directional Extension (Fig. 4)
+Generalizing from 2D (8 paths) to a 3D cubic lattice (`11 × 11 × 11`, 26 paths) completes at `t = 3` in `0.094 ms` with exact analytical agreement.
+
+![3D 26-directional wavefront verification](figures/fig4_3d_26dir.png)
+
+
+
 ## Repository Structure (`code/`)
 
 | File | Paper Section / Figure | Description |
