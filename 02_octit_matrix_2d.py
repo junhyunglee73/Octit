@@ -6,32 +6,47 @@ import matplotlib.pyplot as plt
 # ========================================
 # 1. System Configuration & Geometry (Single 11x11 Octit)
 # ========================================
-HEIGHT, WIDTH = 11, 11
+HEIGHT, WIDTH = 11, 11  # Optimal grid size for 3-step (r=1, 2, 3) 8-directional evaluation
 dt = 1
-T_steps = 3
+T_steps = 3             # Simultaneous evaluation of all 8 combinations in 3 causal steps
 
 cy, cx = HEIGHT // 2, WIDTH // 2
 y, x = np.ogrid[:HEIGHT, :WIDTH]
+# Chebyshev distance ensuring uniform 1-cell propagation per step across both cardinal and diagonal axes
 dist_map = np.maximum(np.abs(x - cx), np.abs(y - cy)).astype(float)
 
 # ========================================
-# 2. Spatial Structural Field (beta) & 2D Matrix Input (A)
+# 2. Spatial Structural Field (beta) & Pre-configured Wavefront Topology
 # ========================================
 CSV_FILENAME = "ground_truth_2_pow_3.csv"
-beta_field = np.ones((HEIGHT, WIDTH), dtype=float)
 
 with open(CSV_FILENAME, "r", encoding="utf-8") as f:
     rows = list(csv.DictReader(f))
 
-for row in rows:
-    angle_rad = np.deg2rad(float(row["angle_deg"]))
-    dx = int(np.round(np.cos(angle_rad)))
-    dy = int(np.round(np.sin(angle_rad)))
+# Precompute 8-directional unit vectors once prior to execution
+angles_deg = [float(row["angle_deg"]) for row in rows]
+angles_rad = np.deg2rad(angles_deg)
+dx_arr = np.round(np.cos(angles_rad)).astype(int)
+dy_arr = np.round(np.sin(angles_rad)).astype(int)
 
+# Initialize scalar spatial field with identity (1.0) background and map 8-directional operators from CSV
+beta_field = np.ones((HEIGHT, WIDTH), dtype=float)
+for idx, row in enumerate(rows):
+    dx, dy = dx_arr[idx], dy_arr[idx]
     for r in range(1, T_steps + 1):
         val_str = str(row[f"step_{r}"]).strip()
         op_val = float(val_str[1:]) if val_str.startswith(("*", "+", "-", "/")) else float(val_str)
         beta_field[cy + dy * r, cx + dx * r] = op_val
+
+# Pre-configure previous (r - 1) and current (r) wavefront coordinates for each step
+# At r = 1, all 8 directions launch simultaneously from the origin (cy, cx)
+step_coords = []
+for r in range(1, T_steps + 1):
+    prev_y = cy + dy_arr * (r - 1)
+    prev_x = cx + dx_arr * (r - 1)
+    curr_y = cy + dy_arr * r
+    curr_x = cx + dx_arr * r
+    step_coords.append((prev_y, prev_x, curr_y, curr_x))
 
 # Input payload: 2D Matrix (e.g., 3x3 matrix = 9 elements -> 72 total elements across 8 paths)
 input_matrix = np.array([
@@ -74,22 +89,15 @@ def causal_record_kernel(t_current, r_dist):
 # ========================================
 t_start = time.perf_counter()
 
-for step in range(1, T_steps + 1):
+for step, (prev_y, prev_x, curr_y, curr_x) in enumerate(step_coords, start=1):
     current_time = step * dt
 
-    if step == 1:
-        mask = (dist_map == 1)
-        A_field[mask] = A_field[cy, cx] * beta_field[mask][:, None, None]
-    else:
-        for row in rows:
-            angle_rad = np.deg2rad(float(row["angle_deg"]))
-            dx = int(np.round(np.cos(angle_rad)))
-            dy = int(np.round(np.sin(angle_rad)))
-            A_field[cy + dy * step, cx + dx * step] = (
-                A_field[cy + dy * (step - 1), cx + dx * (step - 1)]
-                * beta_field[cy + dy * step, cx + dx * step]
-            )
+    # Simultaneous 8-directional cumulative matrix wavefront update (branch-free, no directional loop)
+    A_field[curr_y, curr_x] = (
+        A_field[prev_y, prev_x] * beta_field[curr_y, curr_x][:, None, None]
+    )
 
+    # Register directional wavefront state onto the discrete lattice via the causal kernel
     kernel_2d = causal_record_kernel(current_time, dist_map)[:, :, None, None]
     surface_record = A_field * kernel_2d
 
@@ -126,11 +134,9 @@ with open(SUMMARY_CSV, mode="w", newline="", encoding="utf-8") as f_sum, \
         "scalar_multiplier", "expected_value", "wavefront_output", "abs_error"
     ])
 
-    for row in rows:
-        ang = float(row["angle_deg"])
-        angle_rad = np.deg2rad(ang)
-        dx = int(np.round(np.cos(angle_rad)))
-        dy = int(np.round(np.sin(angle_rad)))
+    for idx, row in enumerate(rows):
+        ang = angles_deg[idx]
+        dx, dy = dx_arr[idx], dy_arr[idx]
 
         front_mat = surface_record[cy + dy * T_steps, cx + dx * T_steps]
         scalar_mult = float(row["expected_value"])
@@ -169,10 +175,9 @@ fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 5.5), constrained_layout=Tru
 im1 = ax1.imshow(beta_field, cmap="YlGnBu", origin="lower")
 ax1.scatter([cx], [cy], color="red", s=70, zorder=5, label=f"Matrix Source ({shape_str})")
 for r in range(1, T_steps + 1):
-    for row in rows:
-        rad = np.deg2rad(float(row["angle_deg"]))
-        px = cx + int(np.round(np.cos(rad))) * r
-        py = cy + int(np.round(np.sin(rad))) * r
+    for idx in range(len(rows)):
+        px = cx + dx_arr[idx] * r
+        py = cy + dy_arr[idx] * r
         val = int(beta_field[py, px])
         ax1.text(px, py, f"x{val}", ha="center", va="center", fontsize=16,
                  fontweight="bold", color="white" if val >= 3 else "black")
@@ -186,10 +191,8 @@ fig.colorbar(im1, ax=ax1, shrink=0.82, pad=0.03)
 norm_surface = np.sqrt(np.sum(surface_record**2, axis=(2, 3)))
 im2 = ax2.imshow(norm_surface, cmap="viridis", origin="lower")
 
-for row in rows:
-    ang = float(row["angle_deg"])
-    rad = np.deg2rad(ang)
-    dx, dy = int(np.round(np.cos(rad))), int(np.round(np.sin(rad)))
+for idx in range(len(rows)):
+    dx, dy = dx_arr[idx], dy_arr[idx]
     fx, fy = cx + dx * T_steps, cy + dy * T_steps
     ax2.text(fx, fy, f"Norm:\n{norm_surface[fy, fx]:.1f}", ha="center", va="center",
              fontsize=14, fontweight="bold", color="white",

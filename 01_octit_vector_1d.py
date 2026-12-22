@@ -16,28 +16,40 @@ y, x = np.ogrid[:HEIGHT, :WIDTH]
 dist_map = np.maximum(np.abs(x - cx), np.abs(y - cy)).astype(float)
 
 # ========================================
-# 2. Scalar Operator Field (beta) & Directional Vector Information (A)
+# 2. Scalar Operator Field (beta) & Pre-configured Wavefront Topology
 # ========================================
 CSV_FILENAME = "ground_truth_2_pow_3.csv"  # 8-directional (2^3) ground-truth reference file
-
-# Initialize scalar spatial field with identity (1.0) background and map 8-directional operators from CSV
-beta_field = np.ones((HEIGHT, WIDTH), dtype=float)
 
 with open(CSV_FILENAME, "r", encoding="utf-8") as f:
     rows = list(csv.DictReader(f))
 
-for row in rows:
-    angle_rad = np.deg2rad(float(row["angle_deg"]))
-    dx = int(np.round(np.cos(angle_rad)))
-    dy = int(np.round(np.sin(angle_rad)))
-    
+# Precompute 8-directional unit vectors once prior to execution
+angles_deg = [float(row["angle_deg"]) for row in rows]
+angles_rad = np.deg2rad(angles_deg)
+dx_arr = np.round(np.cos(angles_rad)).astype(int)
+dy_arr = np.round(np.sin(angles_rad)).astype(int)
+
+# Initialize scalar spatial field with identity (1.0) background and map 8-directional operators from CSV
+beta_field = np.ones((HEIGHT, WIDTH), dtype=float)
+for idx, row in enumerate(rows):
+    dx, dy = dx_arr[idx], dy_arr[idx]
     for r in range(1, T_steps + 1):  # r = 1, 2, 3
         val_str = str(row[f"step_{r}"]).strip()
         op_val = float(val_str[1:]) if val_str.startswith(("*", "+", "-", "/")) else float(val_str)
         beta_field[cy + dy * r, cx + dx * r] = op_val
 
-# Inject initial unit amplitude at the center to propagate 
-input_amplitude = 1
+# Pre-configure previous (r - 1) and current (r) wavefront coordinates for each step
+# At r = 1, all 8 directions launch simultaneously from the origin (cy, cx)
+step_coords = []
+for r in range(1, T_steps + 1):
+    prev_y = cy + dy_arr * (r - 1)
+    prev_x = cx + dx_arr * (r - 1)
+    curr_y = cy + dy_arr * r
+    curr_x = cx + dx_arr * r
+    step_coords.append((prev_y, prev_x, curr_y, curr_x))
+
+# Inject initial amplitude at the origin prior to propagation
+input_amplitude = 1.0
 A_field = np.zeros((HEIGHT, WIDTH), dtype=float)
 A_field[cy, cx] = input_amplitude
 
@@ -47,7 +59,7 @@ A_field[cy, cx] = input_amplitude
 stiffness_k = 0.5
 mass_m = 50.0
 damping_c = 0.0
-V_record = 1
+V_record = 1.0
 gamma = damping_c / (2 * mass_m)
 w_squared = (stiffness_k / mass_m) - gamma**2
 natural_freq = np.sqrt(w_squared) if w_squared > 0 else 0.0
@@ -67,23 +79,13 @@ def causal_record_kernel(t_current, r_dist):
 # ========================================
 t_start = time.perf_counter()
 
-for step in range(1, T_steps + 1):
+for step, (prev_y, prev_x, curr_y, curr_x) in enumerate(step_coords, start=1):
     current_time = step * dt
-    
-    # Advance directional wavefront (r = step) by inheriting amplitude from (r = step - 1) and coupling with scalar beta_field
-    if step == 1:
-        A_field[dist_map == 1] = A_field[cy, cx] * beta_field[dist_map == 1]
-    else:
-        for row in rows:
-            angle_rad = np.deg2rad(float(row["angle_deg"]))
-            dx = int(np.round(np.cos(angle_rad)))
-            dy = int(np.round(np.sin(angle_rad)))
-            A_field[cy + dy * step, cx + dx * step] = (
-                A_field[cy + dy * (step - 1), cx + dx * (step - 1)] 
-                * beta_field[cy + dy * step, cx + dx * step]
-            )
-            
-    # Record directional wavefront state via the causal governing equation
+
+    # Simultaneous 8-directional cumulative wavefront update (branch-free, no directional loop)
+    A_field[curr_y, curr_x] = A_field[prev_y, prev_x] * beta_field[curr_y, curr_x]
+
+    # Register directional wavefront state onto the discrete lattice via the causal kernel
     surface_record = A_field * causal_record_kernel(current_time, dist_map)
 
 calc_time_ms = (time.perf_counter() - t_start) * 1000.0
@@ -105,14 +107,12 @@ with open(SUMMARY_CSV, mode="w", newline="", encoding="utf-8") as f_sum:
         "expected_value", "wavefront_output", "abs_error"
     ])
 
-    for row in rows:
-        ang = float(row["angle_deg"])
-        angle_rad = np.deg2rad(ang)
-        dx = int(np.round(np.cos(angle_rad)))
-        dy = int(np.round(np.sin(angle_rad)))
-        
+    for idx, row in enumerate(rows):
+        ang = angles_deg[idx]
+        dx, dy = dx_arr[idx], dy_arr[idx]
+
         front_val = surface_record[cy + dy * T_steps, cx + dx * T_steps]
-        expected = input_amplitude *float(row["expected_value"])
+        expected = input_amplitude * float(row["expected_value"])
         err = abs(front_val - expected)
         max_total_err = max(max_total_err, err)
 
@@ -134,10 +134,9 @@ fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 5.5), constrained_layout=Tru
 im1 = ax1.imshow(beta_field, cmap="YlGnBu", origin="lower")
 ax1.scatter([cx], [cy], color="red", s=70, zorder=5)
 for r in range(1, T_steps + 1):
-    for row in rows:
-        rad = np.deg2rad(float(row["angle_deg"]))
-        px = cx + int(np.round(np.cos(rad))) * r
-        py = cy + int(np.round(np.sin(rad))) * r
+    for idx in range(len(rows)):
+        px = cx + dx_arr[idx] * r
+        py = cy + dy_arr[idx] * r
         val = int(beta_field[py, px])
         txt_color = "white" if val >= 3 else "black"
         ax1.text(
@@ -148,17 +147,15 @@ for r in range(1, T_steps + 1):
 ax1.set_title("1. Scalar Operator Field ($\\beta$)", fontsize=20, fontweight="bold", pad=10)
 ax1.set_xlabel("X Grid", fontsize=20)
 ax1.set_ylabel("Y Grid", fontsize=20)
-ax1.legend(loc="upper right", fontsize=16, labels=[f"Source ({input_amplitude})"])
+ax1.legend(loc="upper right", fontsize=16, labels=[f"Source ({input_amplitude:g})"])
 fig.colorbar(im1, ax=ax1, shrink=0.82, pad=0.03)
 
 # Panel 2: Final Vector Wavefront Record (t = 3) across 8 directions
 im2 = ax2.imshow(surface_record, cmap="magma", origin="lower")
 
-for row in rows:
-    ang = float(row["angle_deg"])
-    rad = np.deg2rad(ang)
-    dx, dy = int(np.round(np.cos(rad))), int(np.round(np.sin(rad)))
-    fx, fy = cx + dx * T_steps, cy + dy * T_steps
+for idx in range(len(rows)):
+    fx = cx + dx_arr[idx] * T_steps
+    fy = cy + dy_arr[idx] * T_steps
     val = surface_record[fy, fx]
 
     ax2.text(
